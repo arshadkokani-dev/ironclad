@@ -23,6 +23,10 @@ from app.security.redactor import redact_payload
 # Create multi-tenant audit tables automatically on startup
 Base.metadata.create_all(bind=engine)
 
+# Pre-warm sqlglot AST parser on startup so cold-start dialect loading never spikes p99 latency
+from sqlglot import parse as _warmup_sql_parse
+_warmup_sql_parse("SELECT 1")
+
 app = FastAPI(
     title="IRONCLAD — Security Before Execution",
     description="Deterministic <5ms Zero-Trust Policy Firewall for AI Agent Tool Calls",
