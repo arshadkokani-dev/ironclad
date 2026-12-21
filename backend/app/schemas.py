@@ -30,3 +30,15 @@ class AuthorizeResponse(BaseModel):
     detail: str
     approval_token: Optional[str] = None
     latency_ms: float
+
+class ApprovalDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    org_id: str = Field(..., min_length=1, max_length=64)
+    approval_token: str = Field(..., min_length=10)
+    decision: str = Field(..., pattern="^(APPROVED|REJECTED)$")
+    reviewer_id: str = Field(..., min_length=1, max_length=64)
+
+class ApprovalDecisionResponse(BaseModel):
+    approval_id: str
+    status: str
+    detail: str
