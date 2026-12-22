@@ -42,3 +42,14 @@ class ApprovalDecisionResponse(BaseModel):
     approval_id: str
     status: str
     detail: str
+
+class PolicyUpdateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+    org_id: str = Field(..., min_length=1, max_length=64)
+    max_auto_refund_inr: float = Field(..., ge=0, le=1_000_000)
+    allowed_domains: list[str] = Field(..., min_length=1, max_length=50)
+
+class PolicyResponse(BaseModel):
+    org_id: str
+    max_auto_refund_inr: float
+    allowed_domains: list[str]

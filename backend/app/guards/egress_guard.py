@@ -1,12 +1,17 @@
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Optional
 from urllib.parse import urlparse
 from app.config import settings
 from app.crypto import mint_approval_token
 from app.schemas import AuthorizeRequest, Verdict
 
-
-def evaluate_egress_tool(tool_name: str, tool_args: Dict[str, Any]) -> tuple[Verdict, str, str]:
+def evaluate_egress_tool(
+    tool_name: str,
+    tool_args: Dict[str, Any],
+    allowed_domains: Optional[Iterable[str]] = None,
+) -> tuple[Verdict, str, str]:
     """Blocks outbound emails or HTTP requests to unapproved external domains."""
+    domain_allowlist = {d.strip().lower() for d in (allowed_domains or settings.allowed_egress_domains)}
+
     if tool_name == "send_email":
         recipient = str(tool_args.get("to", "")).strip().lower()
         if "@" not in recipient:
@@ -15,7 +20,7 @@ def evaluate_egress_tool(tool_name: str, tool_args: Dict[str, Any]) -> tuple[Ver
         domain = recipient.split("@", 1)[1]
         verified_recipient = str(tool_args.get("verified_recipient", "")).strip().lower()
 
-        if domain in settings.allowed_egress_domains or (verified_recipient and recipient == verified_recipient):
+        if domain in domain_allowlist or (verified_recipient and recipient == verified_recipient):
             return Verdict.ALLOW, "EGRESS_EMAIL_ALLOWED", f"Recipient '{recipient}' passed domain allowlist."
 
         return (
@@ -30,7 +35,7 @@ def evaluate_egress_tool(tool_name: str, tool_args: Dict[str, Any]) -> tuple[Ver
         hostname = (parsed.hostname or "").lower()
 
         if parsed.scheme != "https" or not any(
-            hostname == d or hostname.endswith(f".{d}") for d in settings.allowed_egress_domains
+            hostname == d or hostname.endswith(f".{d}") for d in domain_allowlist
         ):
             return (
                 Verdict.DENY,
@@ -42,19 +47,22 @@ def evaluate_egress_tool(tool_name: str, tool_args: Dict[str, Any]) -> tuple[Ver
 
     return Verdict.DENY, "UNKNOWN_EGRESS_TOOL", f"Unsupported egress tool: {tool_name}"
 
-
-def evaluate_financial_tool(req: AuthorizeRequest) -> tuple[Verdict, str, str, Optional[str]]:
-    """Auto-allows refunds <= ₹500; requires signed HMAC human approval above ₹500."""
+def evaluate_financial_tool(
+    req: AuthorizeRequest,
+    max_refund_ceiling: Optional[float] = None,
+) -> tuple[Verdict, str, str, Optional[str]]:
+    """Auto-allows refunds <= ceiling; requires signed HMAC human approval above ceiling."""
+    ceiling = settings.max_auto_refund_inr if max_refund_ceiling is None else max_refund_ceiling
     raw_amount = req.tool_args.get("amount")
 
     if not isinstance(raw_amount, (int, float)) or isinstance(raw_amount, bool) or raw_amount <= 0:
         return Verdict.DENY, "INVALID_REFUND_AMOUNT", "Refund amount must be a positive number.", None
 
-    if raw_amount <= settings.max_auto_refund_inr:
+    if raw_amount <= ceiling:
         return (
             Verdict.ALLOW,
             "REFUND_WITHIN_CEILING",
-            f"Refund of ₹{raw_amount} is within the ₹{settings.max_auto_refund_inr} auto-approval limit.",
+            f"Refund of ₹{raw_amount} is within the ₹{ceiling} auto-approval limit.",
             None,
         )
 
@@ -73,6 +81,6 @@ def evaluate_financial_tool(req: AuthorizeRequest) -> tuple[Verdict, str, str, O
     return (
         Verdict.PENDING_HUMAN_APPROVAL,
         "REFUND_EXCEEDS_CEILING",
-        f"Refund of ₹{raw_amount} exceeds ₹{settings.max_auto_refund_inr} limit; human sign-off required.",
+        f"Refund of ₹{raw_amount} exceeds ₹{ceiling} limit; human sign-off required.",
         token,
     )
