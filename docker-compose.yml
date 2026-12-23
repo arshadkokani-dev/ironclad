@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ironclad-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-ironclad}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-ironclad_local_pass}
+      POSTGRES_DB: ${POSTGRES_DB:-ironclad_audit}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-ironclad} -d ${POSTGRES_DB:-ironclad_audit}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  policy-engine:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ironclad-policy-engine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-ironclad}:${POSTGRES_PASSWORD:-ironclad_local_pass}@postgres:5432/${POSTGRES_DB:-ironclad_audit}
+      HMAC_SECRET_KEY: ${HMAC_SECRET_KEY:-change-me-in-production-secret-key-991}
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  postgres_data:
