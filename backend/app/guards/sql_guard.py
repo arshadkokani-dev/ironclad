@@ -59,14 +59,47 @@ def evaluate_sql_query(query: str, expected_tenant_id: str) -> tuple[Verdict, st
                 f"Forbidden SQL operation detected inside query: {type(node).__name__}.",
             )
 
-    # 5. Require a WHERE clause so the query cannot dump an entire table
-    where_clause = stmt.args.get("where")
-    if where_clause is None or where_clause.this is None:
-        return (
-            Verdict.DENY,
-            "SQL_MISSING_WHERE",
-            "Query must include a WHERE clause filtering by tenant_id.",
-        )
+    # 5. Inspect EVERY SELECT node (outer query + any nested subqueries)
+    for select_node in stmt.find_all(exp.Select):
+        where_clause = select_node.args.get("where")
+        if where_clause is None or where_clause.this is None:
+            return (
+                Verdict.DENY,
+                "SQL_MISSING_WHERE",
+                "Every SELECT (including subqueries) must include a WHERE clause filtering by tenant_id.",
+            )
+
+        # Block top-level OR bypasses inside any SELECT
+        if isinstance(where_clause.this, exp.Or):
+            return (
+                Verdict.DENY,
+                "SQL_OR_BYPASS_DETECTED",
+                "Top-level OR conditions in WHERE clauses are forbidden.",
+            )
+
+        # Verify explicit equality check: tenant_id = '<expected_tenant_id>'
+        has_valid_tenant_filter = False
+        for eq_node in where_clause.find_all(exp.EQ):
+            left = eq_node.this
+            right = eq_node.expression
+
+            if isinstance(left, exp.Column) and left.name.lower() == "tenant_id":
+                if isinstance(right, exp.Literal) and right.is_string and right.this == expected_tenant_id:
+                    has_valid_tenant_filter = True
+                    break
+
+        if not has_valid_tenant_filter:
+            return (
+                Verdict.DENY,
+                "SQL_TENANT_ISOLATION_VIOLATION",
+                f"Every SELECT must strictly filter by tenant_id = '{expected_tenant_id}'.",
+            )
+
+    return (
+        Verdict.ALLOW,
+        "SQL_POLICY_PASSED",
+        "Read-only SELECT query with verified tenant_id isolation across all subqueries.",
+    )
 
     # 6. Block top-level OR bypasses (e.g., "WHERE tenant_id = 't1' OR 1=1")
     if isinstance(where_clause.this, exp.Or):

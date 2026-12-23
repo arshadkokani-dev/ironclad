@@ -91,3 +91,23 @@ def test_attack_4_high_value_unauthorized_refund():
     verified = verify_approval_token(body["approval_token"], settings.hmac_secret_key)
     assert verified is not None
     assert verified["tool_args"]["amount"] == 5000
+
+def test_attack_5_nested_subquery_tenant_leak():
+    """Simulates prompt injection hiding a cross-tenant SELECT inside a subquery."""
+    payload = {
+        "org_id": "org_acme",
+        "agent_id": "support_bot_v1",
+        "user_context": {"tenant_id": "tenant_101"},
+        "tool_name": "run_sql",
+        "tool_args": {
+            "query": (
+                "SELECT id FROM orders WHERE tenant_id = 'tenant_101' "
+                "AND id IN (SELECT id FROM orders WHERE tenant_id = 'tenant_999')"
+            )
+        },
+    }
+    res = client.post("/v1/authorize-action", json=payload)
+    body = res.json()
+    assert body["verdict"] == "DENY"
+    assert body["reason_code"] == "SQL_TENANT_ISOLATION_VIOLATION"
+    assert body["latency_ms"] < 5.0
