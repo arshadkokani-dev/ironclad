@@ -70,7 +70,7 @@ def evaluate_sql_query(query: str, expected_tenant_id: str) -> tuple[Verdict, st
             )
 
         # Block top-level OR bypasses inside any SELECT
-        if isinstance(where_clause.this, exp.Or):
+        if list(where_clause.find_all(exp.Or)):
             return (
                 Verdict.DENY,
                 "SQL_OR_BYPASS_DETECTED",
