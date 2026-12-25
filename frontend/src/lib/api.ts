@@ -46,3 +46,21 @@ export async function decideApproval(orgId: string, approvalToken: string, decis
   });
   return res.json();
 }
+
+export async function fetchPolicy(orgId: string) {
+  const res = await fetch(`${API_BASE}/v1/policies?org_id=${orgId}`, { cache: "no-store" });
+  return res.json();
+}
+
+export async function updatePolicy(orgId: string, maxRefund: number, allowedDomains: string[]) {
+  const res = await fetch(`${API_BASE}/v1/policies`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      org_id: orgId,
+      max_auto_refund_inr: maxRefund,
+      allowed_domains: allowedDomains,
+    }),
+  });
+  return res.json();
+}
