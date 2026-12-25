@@ -1,15 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Shield } from "lucide-react";
+import Sidebar from "@/components/Sidebar";
 import KpiRibbon from "@/components/KpiRibbon";
 import AttackSimulator from "@/components/AttackSimulator";
 import AuditAndApprovals from "@/components/AuditAndApprovals";
+import PolicyControls from "@/components/PolicyControls";
 import { fetchApprovals, fetchAuditLogs, fetchMetrics } from "@/lib/api";
 
 const ORG_ID = "org_acme";
 
 export default function IroncladControlPlane() {
+  const [activeSection, setActiveSection] = useState("overview");
   const [metrics, setMetrics] = useState({
     total_calls: 0,
     blocked_attempts: 0,
@@ -39,24 +41,26 @@ export default function IroncladControlPlane() {
     refreshAll();
   }, [refreshAll]);
 
+  function handleNavigate(sectionId: string) {
+    setActiveSection(sectionId);
+    const el = document.getElementById(sectionId);
+    if (el) el.scrollIntoView({ behavior: "smooth" });
+  }
+
   return (
-    <div className="min-h-screen bg-[#0B0C0E] text-zinc-100">
-      {/* Top Executive Navigation Bar */}
-      <header className="border-b border-[#22252A] bg-[#121417]/90 backdrop-blur sticky top-0 z-10">
-        <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#D95D24]/15 border border-[#D95D24]/40 flex items-center justify-center">
-              <Shield className="w-5 h-5 text-[#D95D24]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold tracking-wider text-base text-white">IRONCLAD</span>
-                <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#1C1F24] text-zinc-400 border border-[#2A2E35]">
-                  v0.3.0
-                </span>
-              </div>
-              <p className="text-[11px] text-zinc-400">Security Before Execution</p>
-            </div>
+    <div className="min-h-screen bg-[#0B0C0E] text-zinc-100 flex">
+      <Sidebar
+        activeSection={activeSection}
+        onSelectSection={handleNavigate}
+        pendingCount={approvals.length}
+      />
+
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Bar */}
+        <header className="border-b border-[#22252A] bg-[#121417]/90 backdrop-blur sticky top-0 z-10 h-16 px-6 flex items-center justify-between">
+          <div>
+            <h1 className="text-sm font-semibold text-zinc-100">Zero-Trust AI Agent Control Plane</h1>
+            <p className="text-[11px] text-zinc-500">Deterministic runtime firewall for tool-augmented LLMs</p>
           </div>
 
           <div className="flex items-center gap-3">
@@ -65,23 +69,37 @@ export default function IroncladControlPlane() {
             </span>
             <span className="flex items-center gap-2 text-xs font-mono px-3 py-1.5 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              FIREWALL ACTIVE
+              ONLINE
             </span>
           </div>
-        </div>
-      </header>
+        </header>
 
-      {/* Main Command Workspace */}
-      <main className="max-w-7xl mx-auto px-6 py-6 space-y-6">
-        <KpiRibbon metrics={metrics} />
-        <AttackSimulator orgId={ORG_ID} onActionExecuted={refreshAll} />
-        <AuditAndApprovals
-          orgId={ORG_ID}
-          logs={logs}
-          approvals={approvals}
-          onDecisionComplete={refreshAll}
-        />
-      </main>
+        {/* Workspace Sections */}
+        <main className="max-w-6xl w-full mx-auto px-6 py-6 space-y-6">
+          <section id="overview">
+            <KpiRibbon metrics={metrics} />
+          </section>
+
+          <section id="simulator">
+            <AttackSimulator orgId={ORG_ID} onActionExecuted={refreshAll} />
+          </section>
+
+          <section id="audit">
+            <div id="approvals">
+              <AuditAndApprovals
+                orgId={ORG_ID}
+                logs={logs}
+                approvals={approvals}
+                onDecisionComplete={refreshAll}
+              />
+            </div>
+          </section>
+
+          <section id="policies">
+            <PolicyControls orgId={ORG_ID} />
+          </section>
+        </main>
+      </div>
     </div>
   );
 }
