@@ -1,26 +1,22 @@
 "use client";
 
-import { Shield, LayoutDashboard, Flame, Terminal, Lock, Sliders } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Shield, LayoutDashboard, Flame, Lock, Sliders } from "lucide-react";
 
-interface SidebarProps {
-  activeSection: string;
-  onSelectSection: (id: string) => void;
-  pendingCount: number;
-}
+export default function Sidebar({ pendingCount = 0 }: { pendingCount?: number }) {
+  const pathname = usePathname();
 
-export default function Sidebar({ activeSection, onSelectSection, pendingCount }: SidebarProps) {
   const navItems = [
-    { id: "overview", label: "Overview", icon: LayoutDashboard },
-    { id: "simulator", label: "Red-Team Lab", icon: Flame },
-    { id: "audit", label: "Audit Logs", icon: Terminal },
-    { id: "approvals", label: "Approvals", icon: Lock, badge: pendingCount },
-    { id: "policies", label: "Policies", icon: Sliders },
+    { href: "/", label: "Overview & Telemetry", icon: LayoutDashboard },
+    { href: "/simulator", label: "Red-Team Lab", icon: Flame },
+    { href: "/approvals", label: "Approval Queue", icon: Lock, badge: pendingCount },
+    { href: "/policies", label: "Policy Rules", icon: Sliders },
   ];
 
   return (
     <aside className="hidden md:flex md:w-60 md:flex-col border-r border-[#22252A] bg-[#0E1013] min-h-screen p-4 justify-between">
       <div className="space-y-6">
-        {/* Brand Identity */}
         <div className="flex items-center gap-3 px-2 pt-1">
           <div className="w-9 h-9 rounded-lg bg-[#D95D24]/15 border border-[#D95D24]/40 flex items-center justify-center">
             <Shield className="w-5 h-5 text-[#D95D24]" />
@@ -31,16 +27,15 @@ export default function Sidebar({ activeSection, onSelectSection, pendingCount }
           </div>
         </div>
 
-        {/* Navigation Links */}
         <nav className="space-y-1">
           {navItems.map((item) => {
             const Icon = item.icon;
-            const isActive = activeSection === item.id;
+            const isActive = pathname === item.href;
             return (
-              <button
-                key={item.id}
-                onClick={() => onSelectSection(item.id)}
-                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium transition-colors ${
                   isActive
                     ? "bg-[#D95D24]/15 text-[#D95D24] border border-[#D95D24]/30"
                     : "text-zinc-400 hover:text-zinc-100 hover:bg-[#171A1F]"
@@ -55,13 +50,12 @@ export default function Sidebar({ activeSection, onSelectSection, pendingCount }
                     {item.badge}
                   </span>
                 )}
-              </button>
+              </Link>
             );
           })}
         </nav>
       </div>
 
-      {/* System Health Status Footer */}
       <div className="rounded-lg bg-[#121417] border border-[#22252A] p-3 space-y-1">
         <div className="flex items-center gap-2 text-xs font-medium text-emerald-400">
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />

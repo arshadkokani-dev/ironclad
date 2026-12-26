@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Sidebar from "@/components/Sidebar";
 import KpiRibbon from "@/components/KpiRibbon";
+import ThreatAnalytics from "@/components/ThreatAnalytics";
 import AttackSimulator from "@/components/AttackSimulator";
 import AuditAndApprovals from "@/components/AuditAndApprovals";
 import PolicyControls from "@/components/PolicyControls";
@@ -11,7 +12,6 @@ import { fetchApprovals, fetchAuditLogs, fetchMetrics } from "@/lib/api";
 const ORG_ID = "org_acme";
 
 export default function IroncladControlPlane() {
-  const [activeSection, setActiveSection] = useState("overview");
   const [metrics, setMetrics] = useState({
     total_calls: 0,
     blocked_attempts: 0,
@@ -41,22 +41,11 @@ export default function IroncladControlPlane() {
     refreshAll();
   }, [refreshAll]);
 
-  function handleNavigate(sectionId: string) {
-    setActiveSection(sectionId);
-    const el = document.getElementById(sectionId);
-    if (el) el.scrollIntoView({ behavior: "smooth" });
-  }
-
   return (
     <div className="min-h-screen bg-[#0B0C0E] text-zinc-100 flex">
-      <Sidebar
-        activeSection={activeSection}
-        onSelectSection={handleNavigate}
-        pendingCount={approvals.length}
-      />
+      <Sidebar pendingCount={approvals.length} />
 
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Top Bar */}
         <header className="border-b border-[#22252A] bg-[#121417]/90 backdrop-blur sticky top-0 z-10 h-16 px-6 flex items-center justify-between">
           <div>
             <h1 className="text-sm font-semibold text-zinc-100">Zero-Trust AI Agent Control Plane</h1>
@@ -74,30 +63,17 @@ export default function IroncladControlPlane() {
           </div>
         </header>
 
-        {/* Workspace Sections */}
         <main className="max-w-6xl w-full mx-auto px-6 py-6 space-y-6">
-          <section id="overview">
-            <KpiRibbon metrics={metrics} />
-          </section>
-
-          <section id="simulator">
-            <AttackSimulator orgId={ORG_ID} onActionExecuted={refreshAll} />
-          </section>
-
-          <section id="audit">
-            <div id="approvals">
-              <AuditAndApprovals
-                orgId={ORG_ID}
-                logs={logs}
-                approvals={approvals}
-                onDecisionComplete={refreshAll}
-              />
-            </div>
-          </section>
-
-          <section id="policies">
-            <PolicyControls orgId={ORG_ID} />
-          </section>
+          <KpiRibbon metrics={metrics} />
+          <ThreatAnalytics logs={logs} />
+          <AttackSimulator orgId={ORG_ID} onActionExecuted={refreshAll} />
+          <AuditAndApprovals
+            orgId={ORG_ID}
+            logs={logs}
+            approvals={approvals}
+            onDecisionComplete={refreshAll}
+          />
+          <PolicyControls orgId={ORG_ID} />
         </main>
       </div>
     </div>
