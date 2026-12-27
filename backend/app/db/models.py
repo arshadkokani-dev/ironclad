@@ -1,15 +1,25 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import Column, DateTime, Float, ForeignKey, Index, JSON, String
 from app.db.database import Base
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
 
+def default_expiry() -> datetime:
+    # WHY: Grants new organizations a 30-day active subscription window upon signup
+    return datetime.now(timezone.utc) + timedelta(days=30)
+
 class Organization(Base):
     __tablename__ = "orgs"
     id = Column(String(64), primary_key=True)
     name = Column(String(128), nullable=False)
+    # WHY: Unique gateway API key issued to paying organizations (rotatable if leaked)
+    api_key = Column(String(96), nullable=False, default=lambda: f"ic_live_{uuid.uuid4().hex}")
+    # WHY: Tracks B2B subscription tier for quota enforcement and billing display
+    plan_tier = Column(String(32), nullable=False, default="PRO_ENTERPRISE")
+    # WHY: Enforces automatic 402 cutoff when an organization's billing cycle expires
+    plan_expires_at = Column(DateTime(timezone=True), nullable=False, default=default_expiry)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
 
 class PolicyConfig(Base):
@@ -45,6 +55,6 @@ class ApprovalTokenRecord(Base):
     tool_name = Column(String(64), nullable=False)
     redacted_args = Column(JSON, nullable=False)
     token_signature = Column(String(128), nullable=False, unique=True, index=True)
-    status = Column(String(24), default="PENDING", nullable=False)  # PENDING | APPROVED | REJECTED
+    status = Column(String(24), default="PENDING", nullable=False)
     created_at = Column(DateTime(timezone=True), default=utc_now, nullable=False)
     decided_at = Column(DateTime(timezone=True), nullable=True)
