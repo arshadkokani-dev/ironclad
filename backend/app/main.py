@@ -1,5 +1,6 @@
 import time
-from datetime import datetime, timezone
+import uuid
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 from fastapi import BackgroundTasks, Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
@@ -30,7 +31,7 @@ _warmup_sql_parse("SELECT 1")
 app = FastAPI(
     title="IRONCLAD — Security Before Execution",
     description="Deterministic <5ms Zero-Trust Policy Firewall for AI Agent Tool Calls",
-    version="0.3.0",
+    version="0.4.0",
 )
 
 app.add_middleware(
@@ -92,7 +93,11 @@ def authorize_action(
     background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
 ) -> AuthorizeResponse:
-    # Load dynamic org policy if configured; otherwise fall back to defaults
+    # WHY: Blocks unpaid/expired organizations with 402 before running firewall guards
+    org = db.query(Organization).filter(Organization.id == request.org_id).first()
+    if org and org.plan_expires_at.replace(tzinfo=timezone.utc) < datetime.now(timezone.utc):
+        raise HTTPException(status_code=402, detail="SUBSCRIPTION_EXPIRED_RENEW_PLAN")
+
     org_policy = db.query(PolicyConfig).filter(PolicyConfig.org_id == request.org_id).first()
 
     start_ns = time.perf_counter_ns()
@@ -145,7 +150,6 @@ def get_dashboard_metrics(
     org_id: str = Query(..., min_length=1),
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
-    """Aggregates real-time KPIs for the Titanium & Oxide Bronze Control Plane."""
     total_calls = db.query(func.count(ActionAuditLog.id)).filter(ActionAuditLog.org_id == org_id).scalar() or 0
     blocked_calls = (
         db.query(func.count(ActionAuditLog.id))
@@ -208,7 +212,6 @@ def list_pending_approvals(
     org_id: str = Query(..., min_length=1),
     db: Session = Depends(get_db),
 ) -> List[Dict[str, Any]]:
-    """Lists pending high-risk actions and re-mints signed verification tokens for the reviewer queue."""
     rows = (
         db.query(ApprovalTokenRecord)
         .filter(ApprovalTokenRecord.org_id == org_id, ApprovalTokenRecord.status == "PENDING")
@@ -217,7 +220,6 @@ def list_pending_approvals(
     )
     results = []
     for r in rows:
-        # Re-construct the signed token bound to this exact approval record
         token = mint_approval_token(
             payload={
                 "approval_id": r.id,
@@ -254,7 +256,6 @@ def decide_approval(
     if not verified or verified.get("org_id") != payload.org_id:
         raise HTTPException(status_code=401, detail="INVALID_OR_EXPIRED_APPROVAL_TOKEN")
 
-    # Match either by approval_id (from queue) or direct token_signature (from API callback)
     approval_id = verified.get("approval_id")
     if approval_id:
         record = (
@@ -307,7 +308,6 @@ def get_org_policy(
         allowed_domains=policy.allowed_domains,
     )
 
-
 @app.put("/v1/policies", response_model=PolicyResponse)
 def update_org_policy(
     payload: PolicyUpdateRequest,
@@ -336,3 +336,49 @@ def update_org_policy(
         max_auto_refund_inr=policy.max_auto_refund_inr,
         allowed_domains=policy.allowed_domains,
     )
+
+@app.get("/v1/billing")
+def get_billing_status(
+    org_id: str = Query(..., min_length=1),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    # WHY: Auto-provisions a 30-day enterprise trial org and returns API key + usage quota
+    org = db.query(Organization).filter(Organization.id == org_id).first()
+    if not org:
+        org = Organization(id=org_id, name=org_id)
+        db.add(org)
+        db.commit()
+        db.refresh(org)
+
+    used_calls = db.query(func.count(ActionAuditLog.id)).filter(ActionAuditLog.org_id == org_id).scalar() or 0
+    now = datetime.now(timezone.utc)
+    expires = org.plan_expires_at.replace(tzinfo=timezone.utc)
+    return {
+        "org_id": org.id,
+        "plan_tier": org.plan_tier,
+        "api_key": org.api_key,
+        "is_active": expires > now,
+        "plan_expires_at": expires.isoformat(),
+        "used_calls": used_calls,
+        "monthly_quota": 50000,
+    }
+
+@app.post("/v1/billing/renew")
+def renew_subscription(
+    org_id: str = Query(..., min_length=1),
+    days: int = Query(default=30),
+    rotate_key: bool = Query(default=False),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    # WHY: Extends subscription (or sets negative days to simulate 402 expiry) and rotates leaked keys
+    org = db.query(Organization).filter(Organization.id == org_id).first()
+    if not org:
+        org = Organization(id=org_id, name=org_id)
+        db.add(org)
+
+    org.plan_expires_at = datetime.now(timezone.utc) + timedelta(days=days)
+    if rotate_key:
+        org.api_key = f"ic_live_{uuid.uuid4().hex}"
+    db.commit()
+    db.refresh(org)
+    return {"status": "updated", "api_key": org.api_key, "plan_expires_at": org.plan_expires_at.isoformat()}
