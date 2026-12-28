@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Shield, LayoutDashboard, Flame, Lock, Sliders, PanelLeftClose, PanelLeftOpen, Menu, X } from "lucide-react";
+import { Shield, LayoutDashboard, Flame, Lock, Sliders, CreditCard, PanelLeftClose, PanelLeftOpen, Menu, X } from "lucide-react";
 
 export default function Sidebar({ pendingCount = 0 }: { pendingCount?: number }) {
   const pathname = usePathname();
@@ -15,6 +15,7 @@ export default function Sidebar({ pendingCount = 0 }: { pendingCount?: number })
     { href: "/simulator", label: "Red-Team Lab", icon: Flame },
     { href: "/approvals", label: "Approval Queue", icon: Lock, badge: pendingCount },
     { href: "/policies", label: "Policy Rules", icon: Sliders },
+    { href: "/billing", label: "Billing & API Keys", icon: CreditCard },
   ];
 
   const NavContent = ({ isMobile = false }: { isMobile?: boolean }) => (
