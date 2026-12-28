@@ -14,6 +14,15 @@ export async function authorizeAction(payload: AuthorizePayload) {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+  // Surfaces HTTP 402 subscription expiry cleanly inside the simulator verdict box
+  if (res.status === 402) {
+    return {
+      verdict: "DENY",
+      reason_code: "402_SUBSCRIPTION_EXPIRED",
+      detail: "Organization subscription expired. Renew plan in Billing & API Keys to restore firewall access.",
+      latency_ms: 0.4,
+    };
+  }
   if (!res.ok) throw new Error(`Firewall error: ${res.status}`);
   return res.json();
 }
@@ -61,6 +70,18 @@ export async function updatePolicy(orgId: string, maxRefund: number, allowedDoma
       max_auto_refund_inr: maxRefund,
       allowed_domains: allowedDomains,
     }),
+  });
+  return res.json();
+}
+
+export async function fetchBilling(orgId: string) {
+  const res = await fetch(`${API_BASE}/v1/billing?org_id=${orgId}`, { cache: "no-store" });
+  return res.json();
+}
+
+export async function renewBilling(orgId: string, days = 30, rotateKey = false) {
+  const res = await fetch(`${API_BASE}/v1/billing/renew?org_id=${orgId}&days=${days}&rotate_key=${rotateKey}`, {
+    method: "POST",
   });
   return res.json();
 }
