@@ -26,7 +26,7 @@ from app.schemas import (
 from app.security.redactor import redact_payload
 
 Base.metadata.create_all(bind=engine)
-_warmup_sql_parse("SELECT 1")
+_warmup_sql_parse("SELECT id FROM orders WHERE tenant_id = 't1' AND (1=1 OR tenant_id = 't2')")
 
 app = FastAPI(
     title="IRONCLAD — Security Before Execution",
