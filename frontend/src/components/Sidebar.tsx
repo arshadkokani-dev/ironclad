@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Shield, LayoutDashboard, Flame, Lock, Sliders, CreditCard, PanelLeftClose, PanelLeftOpen, Menu, X } from "lucide-react";
+import { Shield, LayoutDashboard, Flame, Lock, Sliders, CreditCard, PanelLeftClose, PanelLeftOpen, Menu, X, UserCheck } from "lucide-react";
 
 export default function Sidebar({ pendingCount = 0 }: { pendingCount?: number }) {
   const pathname = usePathname();
@@ -80,13 +80,26 @@ export default function Sidebar({ pendingCount = 0 }: { pendingCount?: number })
         </nav>
       </div>
 
+      {/* Bottom Status + Admin Account Footer */}
       {(!collapsed || isMobile) && (
-        <div className="rounded-lg bg-[#121417] border border-[#22252A] p-3 space-y-1">
-          <div className="flex items-center gap-2 text-xs font-medium text-emerald-400">
-            <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-            AST & HMAC Active
+        <div className="space-y-2.5">
+          <div className="rounded-lg bg-[#121417] border border-[#22252A] p-3 space-y-1">
+            <div className="flex items-center gap-2 text-xs font-medium text-emerald-400">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              AST & HMAC Active
+            </div>
+            <p className="text-[11px] text-zinc-500 font-mono">Hot-path SLA: &lt; 5.0 ms</p>
           </div>
-          <p className="text-[11px] text-zinc-500 font-mono">Hot-path SLA: &lt; 5.0 ms</p>
+
+          <div className="rounded-lg bg-[#121417] border border-[#22252A] px-3 py-2.5 flex items-center gap-2.5">
+            <div className="w-7 h-7 rounded-full bg-[#D95D24]/20 border border-[#D95D24]/40 flex items-center justify-center shrink-0">
+              <UserCheck className="w-3.5 h-3.5 text-[#D95D24]" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-zinc-200 truncate">Arshad Kokani</p>
+              <p className="text-[10px] font-mono text-zinc-500 truncate">Security Admin • org_acme</p>
+            </div>
+          </div>
         </div>
       )}
     </div>
@@ -110,8 +123,9 @@ export default function Sidebar({ pendingCount = 0 }: { pendingCount?: number })
         </div>
       )}
 
+      {/* sticky top-0 h-screen locks the sidebar so only the main workspace scrolls */}
       <aside
-        className={`hidden md:flex md:flex-col border-r border-[#22252A] bg-[#0E1013] min-h-screen transition-all duration-200 ${
+        className={`hidden md:flex md:flex-col sticky top-0 h-screen border-r border-[#22252A] bg-[#0E1013] transition-all duration-200 ${
           collapsed ? "md:w-16" : "md:w-60"
         }`}
       >
