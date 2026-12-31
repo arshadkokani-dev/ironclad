@@ -45,3 +45,10 @@ uvicorn app.main:app --reload --port 8000
 cd frontend
 npm run dev
 ```
+
+## Live Verification & Latency Benchmark
+
+```bash
+# Measure p50 and p95 policy engine latency against your deployed Render endpoint
+IRONCLAD_URL="https://onrender.com" python examples/benchmark_firewall.py
+```
